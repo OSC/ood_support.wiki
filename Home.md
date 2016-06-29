@@ -8,7 +8,7 @@ class Facl
     @acls = acls
   end
 
-  # @example Check if user has rx access
+  # @example Check if user 'bob' has rx access
   #   my_facls.permission?(User.new('bob'), :r, :x)
   #   #=> true
   def permission?(principle, *perms)
