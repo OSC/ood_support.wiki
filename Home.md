@@ -8,6 +8,9 @@ class Facl
     @acls = acls
   end
 
+  # @example Check if user has rx access
+  #   my_facls.permission?(User.new('bob'), :r, :x)
+  #   #=> true
   def permission?(principle, *perms)
     access = perms.inject({}) {|h, v| h[v.to_sym] = nil; h} #=> {r: nil, x: nil}
     acls.each do |acl|
