@@ -26,6 +26,8 @@ end
 ```ruby
 module Facls
   class Nfs4
+    attr_reader :type, :flags, :principle, :permissions
+
     def self.parse(str)
       create_new_nfs4_object_from(str)
     end
@@ -49,7 +51,7 @@ module Facls
         ...
       elsif principle.is_a?(Group)
         return access if !self.flags.include?(:g) || principle != self.principle
-        access.each {|k, v| (access[k] = true if self.type == :A) || (access[k] = false if self.type == :D)  if self.perms.include?(v)}
+        access.each {|k, v| (access[k] = true if self.type == :A) || (access[k] = false if self.type == :D)  if self.permissions.include?(v)}
       else
         raise InvalidArgument, "unknown principle"
       end
