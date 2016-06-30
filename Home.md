@@ -110,11 +110,11 @@ module FACLs
 
     def match(principle:, permission:)
       if principle.is_a?(Group) && group_acl?
-        self.principle == principle && self.permissions.include? permission.to_sym
+        self.principle == principle && self.permissions.include?(permission.to_sym)
       elsif principle.is_a?(User) && group_acl?
-        principle.groups.include?(self.principle) && self.permissions.include? permission.to_sym
+        principle.groups.include?(self.principle) && self.permissions.include?(permission.to_sym)
       elsif principle.is_a?(User)
-        self.principle == principle && self.permissions.include? permission.to_sym
+        self.principle == principle && self.permissions.include?(permission.to_sym)
       else
         false
       end
