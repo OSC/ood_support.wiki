@@ -144,7 +144,7 @@ end
 ```
 
 ```ruby
-facl = OodSupport::FACLs::NFS4.getfacl("/path/to/file")
+facl = OodSupport::FACLs::NFS4FACL.getfacl("/path/to/file")
 
 user = OodSupport::User.new "jnicklas"
 facl.allow?(principle: user, permission: :r)
