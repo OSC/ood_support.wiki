@@ -10,17 +10,18 @@ class FACL
     @acls = acls
   end
 
-  # @example Check if user 'bob' has rx access
-  #   my_facls.permission?(User.new('bob'), :r, :x)
+  # @example Check if user 'bob' has 'r' access
+  #   my_facl.allow?(principle: User.new('bob'), permission: :r)
   #   #=> true
-  def permission?(principle, permission)
-    access = perms.inject({}) {|h, v| h[v.to_sym] = nil; h} #=> {r: nil, x: nil}
+  def allow?(principle:, permission:)
     acls.each do |acl|
-      access = acl.check_access(principle, access) #=> {r: nil, x: true}
-      return true  if access.all? {|k, v| v == true}
-      return false if access.any? {|k, v| v == false}
+      if acl.match(principle: principle, permission: permission)
+        # Check if it allow or deny acl (may not be both)
+        return true  if acl.allow?
+        return false if acl.deny?
+      end
     end
-    false # assume "default-deny"
+    return false # default deny
   end
 end
 ```
@@ -40,7 +41,7 @@ class FACLEntry
   end
 
   def deny?
-    false
+    !allow?
   end
 
   def match(principle:, permission:)
@@ -71,8 +72,8 @@ module FACLs
       new acls: acls, order: :position
     end
 
-    def initialize(acl_list:)
-      @acl_list = acl_list
+    def initialize(acls:)
+      @acls = acls
     end
   end
 
@@ -114,5 +115,8 @@ end
 ```
 
 ```ruby
-facl = Facls::Nfs4.parse_file("/path/to/file")
+facl = OodSupport::FACLs::NFS4.getfacl("/path/to/file")
+
+user = OodSupport::User.new "jnicklas"
+facl.allow?(principle: user, permission: :r)
 ```
