@@ -88,12 +88,21 @@ module FACLs
       # Create new NFS4Entry from string
     end
 
-    def initialize(flags:, **kwargs)
+    def initialize(type:, flags:, **kwargs)
       super(kwargs)
+      @type = type
       @flags = flags
     end
 
-    def check_access(principle, access)
+    def allow?
+      type == :A
+    end
+
+    def deny?
+      type == :D
+    end
+
+    def match(principle:, permission:)
       access = access.dup
       if principle.is_a?(User)
         # check for user & group principles
