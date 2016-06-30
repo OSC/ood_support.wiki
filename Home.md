@@ -105,20 +105,20 @@ module ACLs
     VALID_TYPE = %i[ A U D L ]
     VALID_FLAG = %i[ f d p i S F g ]
     VALID_PERMISSION = %i[ r w a x d D t T n N c C o y ]
-    DEFAULT_DOMAIN = "osc.edu"
-    FORMAT = %r(^[#{VALID_TYPE.join}]:[#{VALID_FLAG.join}]*:\w+@\w*:[#{VALID_PERMISSION.join}]+)
+    REGEX = %r[^(?<type>[#{VALID_TYPE.join}]):(?<flags>[#{VALID_FLAG.join}]*):(?<principle>\w+)@(?<domain>\w*):(?<permissions>[#{VALID_PERMISSION.join}]+)$]
 
     attr_reader :type, :flags, :principle, :permissions, :domain
 
     def self.parse(entry)
       # Create new acl entry from string
-      entry = entry.to_s.strip
-      raise InvalidFormat if FORMAT =~ entry
-      type, flags, principle, permissions = entry.split(":")
-      flags = flags.chars
-      permissions = permissions.chars
-      principle, domain = principle.split("@")
-      new(type: type, flags: flags, principle: principle, domain: domain, permissions: permissions)
+      REGEX.match(entry.to_s.strip) do |m|
+        type = m[:type]
+        flags = m[:flags].chars
+        principle = m[:principle]
+        domain = m[:domain]
+        permissions = m[:permissions].chars
+        new(type: type, flags: flags, principle: principle, domain: domain, permissions: permissions)
+      end
     end
 
     def initialize(type:, flags:, domain: nil, **kwargs)
@@ -153,7 +153,7 @@ module ACLs
     end
 
     def to_s
-      "#{type}:#{flags.join}:#{principle}@#{domain || DEFAULT_DOMAIN}:#{permissions.join}"
+      "#{type}:#{flags.join}:#{principle}@#{domain}:#{permissions.join}"
     end
 
     def ==(other)
