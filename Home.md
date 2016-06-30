@@ -4,19 +4,10 @@ Ideas...
 # facl.rb
 
 class FACL
-  attr_reader :file, :acls
+  attr_reader :acls
 
-  def initialize(file:, acls:)
-    @file = file
+  def initialize(acls:)
     @acls = acls
-  end
-
-  def add(acl)
-    FACL.new(file: file, acls: acls + [acl])
-  end
-
-  def rem(acl)
-    FACL.new(file: file, acls: acls - [acl])
   end
 
   # @example Check if user 'bob' has 'r' access
@@ -73,9 +64,21 @@ end
 
 module FACLs
   class NFS4FACL < FACL
-    def self.getfacl(file)
+    def self.get_facl(file)
       # Handle errors here (e.g., file doesn't exist, ...)
-      parse `nfs4_getfacl #{file}`
+      parse `nfs4_getfacl "#{file}"`
+    end
+
+    def self.add_facl(file, entry)
+      `nfs4_setfacl -a "#{entry}" "#{file}"`
+    end
+
+    def self.rem_facl(file, entry)
+      `nfs4_setfacl -x "#{entry}" "#{file}"`
+    end
+
+    def self.set_facl(file, facl)
+      `nfs4_setfacl -s "#{facl}" "#{file}"`
     end
 
     def self.parse(acl_list)
@@ -86,14 +89,8 @@ module FACLs
       new(acls: acls)
     end
 
-    def add(acl)
-      `nfs4_setfacl -a #{acl} #{file}` # do error checking
-      NFS4FACL.getfacl(file)
-    end
-
-    def rem(acl)
-      `nfs4_setfacl -x #{acl} #{file}` # do error checking
-      NFS4FACL.getfacl(file)
+    def to_s(sep = ", ")
+      @acls.join(sep)
     end
   end
 
@@ -135,6 +132,7 @@ module FACLs
     end
 
     def match(principle:, permission:)
+      # FIXME: USER@, GROUP@, OTHER@
       if principle.is_a?(User) && group_acl?
         principle.groups.include?(self.principle) && self.permissions.include?(permission.to_sym)
       elsif principle.is_a?(User) || (principle.is_a?(Group) && group_acl?)
@@ -160,7 +158,7 @@ end
 ```
 
 ```ruby
-facl = OodSupport::FACLs::NFS4FACL.getfacl("/path/to/file")
+facl = OodSupport::FACLs::NFS4FACL.get_facl("/path/to/file")
 
 # Check if user "jnicklas" has read permissions to file
 user = OodSupport::User.new "jnicklas"
@@ -169,7 +167,8 @@ facl.allow?(principle: user, permission: :r)
 
 # Add "rx" permissions for user "jnicklas" to file
 entry = OodSupport::FACLs::NFS4FACLEntry.new(type: :A, flags: [], principle: "jnicklas", domain: "osc.edu", permissions: [:r, :x])
-new_facl = facl.add(entry)
-new_facl.allow?(principle: user, permission: :r)
+OodSupport::FACLs::NFS4FACL.add_facl("/path/to/file", entry)
+facl = OodSupport::FACLs::NFS4FACL.get_facl("/path/to/file")
+facl.allow?(principle: user, permission: :r)
 #=> true
 ```
