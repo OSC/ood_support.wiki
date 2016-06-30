@@ -50,6 +50,16 @@ class FACLEntry
   def to_s
     "#{principle} #{permissions.join}"
   end
+
+  def ==(other)
+    [self.class, principle, permissions.sort] == [other.class, other.principle, other.permissions.sort]
+  end
+
+  alias_method :eql, :==
+
+  def hash
+    [self.class, principle, permissions.sort].hash
+  end
 end
 ```
 
@@ -120,6 +130,14 @@ module FACLs
 
     def to_s
       "#{type}:#{flags.join}:#{principle}@#{domain || DEFAULT_DOMAIN}:#{permissions.join}"
+    end
+
+    def ==(other)
+      [self.class, type, flags.sort, principle, domain, permissions.sort] == [other.class, other.type, other.flags.sort, other.principle, other.domain, other.permissions.sort]
+    end
+
+    def hash
+      [self.class, type, flags.sort, principle, domain, permissions.sort].hash
     end
   end
 end
