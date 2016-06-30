@@ -23,7 +23,7 @@ class FACL
 end
 ```
 
-```
+```ruby
 class FACLEntry
   def self.parse(str)
     # Create new FACLEntry from string
