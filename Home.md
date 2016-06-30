@@ -4,10 +4,19 @@ Ideas...
 # facl.rb
 
 class FACL
-  attr_reader :acls
+  attr_reader :file, :acls
 
-  def initialize(acls:)
+  def initialize(file:, acls:)
+    @file = file
     @acls = acls
+  end
+
+  def add(acl)
+    FACL.new(file: file, acls: acls + [acl])
+  end
+
+  def rem(acl)
+    FACL.new(file: file, acls: acls - [acl])
   end
 
   # @example Check if user 'bob' has 'r' access
@@ -76,6 +85,16 @@ module FACLs
       end
       new(acls: acls)
     end
+
+    def add(acl)
+      `nfs4_setfacl -a #{acl} #{file}` # do error checking
+      NFS4FACL.getfacl(file)
+    end
+
+    def rem(acl)
+      `nfs4_setfacl -x #{acl} #{file}` # do error checking
+      NFS4FACL.getfacl(file)
+    end
   end
 
   class NFS4FACLEntry < FACLEntry
@@ -143,6 +162,14 @@ end
 ```ruby
 facl = OodSupport::FACLs::NFS4FACL.getfacl("/path/to/file")
 
+# Check if user "jnicklas" has read permissions to file
 user = OodSupport::User.new "jnicklas"
 facl.allow?(principle: user, permission: :r)
+#=> false
+
+# Add "rx" permissions for user "jnicklas" to file
+entry = OodSupport::FACLs::NFS4FACLEntry.new(type: :A, flags: [], principle: "jnicklas", domain: "osc.edu", permissions: [:r, :x])
+new_facl = facl.add(entry)
+new_facl.allow?(principle: user, permission: :r)
+#=> true
 ```
