@@ -1,10 +1,10 @@
 Ideas...
 
 ```ruby
-class Facl
+class FACL
   attr_reader :acls
 
-  def initialize(acls:)
+  def initialize(acls:, order: :deny_allow)
     @acls = acls
   end
 
@@ -23,25 +23,44 @@ class Facl
 end
 ```
 
+```
+class FACLEntry
+  def self.parse(str)
+    # Create new FACLEntry from string
+  end
+
+  def initialize(type: :allow, principle:, permissions:)
+    @type = type
+    @principle = principle
+    @permissions = permissions
+  end
+
+  def allow?
+    type == :allow
+  end
+
+  def deny?
+    type == :deny
+  end
+
+  def to_s
+    # Output FACL entry as string
+  end
+end
+```
+
 ```ruby
-module Facls
-  class Nfs4
+module FACLEntries
+  class NFS4Entry < FACLEntry
     attr_reader :type, :flags, :principle, :permissions
 
     def self.parse(str)
-      create_new_nfs4_object_from(str)
+      # Create new NFS4Entry from string
     end
 
-    def self.parse_list(str)
-      Facl.new acls: str.split("\n").map {|s| parse(s)}
-    end
-
-    def self.parse_file(path)
-      # make better so properly checks for errors
-      parse_list `nfs4_getfacl #{path.to_s}`
-    end
-
-    def initialize
+    def initialize(flags:, **kwargs)
+      super(kwargs)
+      @flags = flags
     end
 
     def check_access(principle, access)
@@ -59,7 +78,7 @@ module Facls
     end
 
     def to_s
-      # "A::<user>@<domain>::rx"
+      # Example: "A::<user>@<domain>::rx"
     end
   end
 end
