@@ -16,7 +16,7 @@ class FACL
   def allow?(principle:, permission:)
     acls.each do |acl|
       if acl.match(principle: principle, permission: permission)
-        # Check if it allow or deny acl (may not be both)
+        # Check if its an allow or deny acl (may not be both)
         return true  if acl.allow?
         return false if acl.deny?
       end
