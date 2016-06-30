@@ -132,7 +132,7 @@ module FACLs
     end
 
     def match(principle:, permission:)
-      # FIXME: USER@, GROUP@, OTHER@
+      # FIXME: USER@, GROUP@, EVERYONE@
       if principle.is_a?(User) && group_acl?
         principle.groups.include?(self.principle) && self.permissions.include?(permission.to_sym)
       elsif principle.is_a?(User) || (principle.is_a?(Group) && group_acl?)
