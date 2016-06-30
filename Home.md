@@ -1,6 +1,8 @@
 Ideas...
 
 ```ruby
+# facl.rb
+
 class FACL
   attr_reader :acls
 
@@ -11,7 +13,7 @@ class FACL
   # @example Check if user 'bob' has rx access
   #   my_facls.permission?(User.new('bob'), :r, :x)
   #   #=> true
-  def permission?(principle, *perms)
+  def permission?(principle, permission)
     access = perms.inject({}) {|h, v| h[v.to_sym] = nil; h} #=> {r: nil, x: nil}
     acls.each do |acl|
       access = acl.check_access(principle, access) #=> {r: nil, x: true}
@@ -24,37 +26,64 @@ end
 ```
 
 ```ruby
-class FACLEntry
-  def self.parse(str)
-    # Create new FACLEntry from string
-  end
+# facl_entry.rb
 
-  def initialize(type: :allow, principle:, permissions:)
+class FACLEntry
+  def initialize(principle:, permissions:)
     @type = type
     @principle = principle
     @permissions = permissions
   end
 
   def allow?
-    type == :allow
+    true
   end
 
   def deny?
-    type == :deny
+    false
+  end
+
+  def match(principle:, permission:)
+    self.principle == principle && self.permissions.include?(permission.to_sym)
   end
 
   def to_s
-    # Output FACL entry as string
+    "#{principle} #{permissions.join}"
   end
 end
 ```
 
 ```ruby
-module FACLEntries
+# facls/nfs4.rb
+
+module FACLs
+  class NFS4
+    def self.getfacl(file)
+      # Handle errors here (e.g., file doesn't exist, ...)
+      parse `nfs4_getfacl #{file}`
+    end
+
+    def self.parse(acl_list)
+      acls = []
+      acl_list.split("\n").grep(/^[#{NFS4Entry::VALID_TYPE.join}]:/) do |entry|
+        acls << NFS4Entry.parse entry
+      end
+      new acls: acls, order: :position
+    end
+
+    def initialize(acl_list:)
+      @acl_list = acl_list
+    end
+  end
+
   class NFS4Entry < FACLEntry
+    VALID_TYPE = %i[ A U D L ]
+    VALID_FLAG = %i[ f d p i S F g ]
+    VALID_PERMISSION = %i[ r w a x d D t T n N c C o y ]
+
     attr_reader :type, :flags, :principle, :permissions
 
-    def self.parse(str)
+    def self.parse(acl_string)
       # Create new NFS4Entry from string
     end
 
