@@ -67,7 +67,7 @@ end
 # facls/nfs4.rb
 
 module FACLs
-  class NFS4 < FACL
+  class NFS4FACL < FACL
     def self.getfacl(file)
       # Handle errors here (e.g., file doesn't exist, ...)
       parse `nfs4_getfacl #{file}`
@@ -82,7 +82,7 @@ module FACLs
     end
   end
 
-  class NFS4Entry < FACLEntry
+  class NFS4FACLEntry < FACLEntry
     VALID_TYPE = %i[ A U D L ]
     VALID_FLAG = %i[ f d p i S F g ]
     VALID_PERMISSION = %i[ r w a x d D t T n N c C o y ]
