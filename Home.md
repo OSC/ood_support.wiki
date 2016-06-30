@@ -93,8 +93,8 @@ module FACLs
     def self.parse(acl_string)
       # Create new NFS4Entry from string
       type, flags, principle, permissions = acl_string.strip.split(":")
-      flags = flags.char
-      permissions = permissions.char
+      flags = flags.chars
+      permissions = permissions.chars
       principle, domain = principle.split("@")
       new(type: type, flags: flags, principle: principle, domain: domain, permissions: permissions)
     end
