@@ -3,10 +3,16 @@ Ideas...
 ```ruby
 # facl.rb
 
-class FACL
-  attr_reader :acls
+require 'openstruct'
 
-  def initialize(acls:)
+class FACL
+  attr_reader :file, :acls
+
+  def initialize(file:, acls:)
+    # Run error checks on file
+    path = Pathname.new file
+    stat = path.stat
+    @file = OpenStruct.new(path: path, owner: User.new(path.uid), group: Group.new(path.gid))
     @acls = acls
   end
 
@@ -66,7 +72,16 @@ module FACLs
   class NFS4FACL < FACL
     def self.get_facl(file)
       # Handle errors here (e.g., file doesn't exist, ...)
-      parse `nfs4_getfacl "#{file}"`
+      acls = parse `nfs4_getfacl "#{file}"`
+      new(file: file, acls: acls)
+    end
+
+    def self.parse(acl_list)
+      acls = []
+      acl_list.split("\n").grep(/^[#{NFS4Entry::VALID_TYPE.join}]:/) do |entry|
+        acls << NFS4Entry.parse entry
+      end
+      acls
     end
 
     def self.add_facl(file, entry)
@@ -79,14 +94,6 @@ module FACLs
 
     def self.set_facl(file, facl)
       `nfs4_setfacl -s "#{facl}" "#{file}"`
-    end
-
-    def self.parse(acl_list)
-      acls = []
-      acl_list.split("\n").grep(/^[#{NFS4Entry::VALID_TYPE.join}]:/) do |entry|
-        acls << NFS4Entry.parse entry
-      end
-      new(acls: acls)
     end
 
     def to_s(sep = ", ")
