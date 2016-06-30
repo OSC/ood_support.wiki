@@ -69,7 +69,7 @@ module FACLs
       acl_list.split("\n").grep(/^[#{NFS4Entry::VALID_TYPE.join}]:/) do |entry|
         acls << NFS4Entry.parse entry
       end
-      new acls: acls, order: :position
+      new(acls: acls, order: :position)
     end
 
     def allow?(principle:, permission:)
@@ -81,17 +81,24 @@ module FACLs
     VALID_TYPE = %i[ A U D L ]
     VALID_FLAG = %i[ f d p i S F g ]
     VALID_PERMISSION = %i[ r w a x d D t T n N c C o y ]
+    DEFAULT_DOMAIN = "osc.edu"
 
-    attr_reader :type, :flags, :principle, :permissions
+    attr_reader :type, :flags, :principle, :permissions, :domain
 
     def self.parse(acl_string)
       # Create new NFS4Entry from string
+      type, flags, principle, permissions = acl_string.strip.split(":")
+      flags = flags.char.map(&:to_sym)
+      permissions = permissions.char.map(&:to_sym)
+      principle, domain = principle.split("@")
+      new(type: type, flags: flags, principle: principle, domain: domain, permissions: permissions)
     end
 
-    def initialize(type:, flags:, **kwargs)
+    def initialize(type:, flags:, domain: nil, **kwargs)
       super(kwargs)
       @type = type
       @flags = flags
+      @domain = domain
     end
 
     def allow?
@@ -102,22 +109,24 @@ module FACLs
       type == :D
     end
 
+    def group_acl?
+      flags.include? :g
+    end
+
     def match(principle:, permission:)
-      access = access.dup
-      if principle.is_a?(User)
-        # check for user & group principles
-        ...
-      elsif principle.is_a?(Group)
-        return access if !self.flags.include?(:g) || principle != self.principle
-        access.each {|k, v| (access[k] = true if self.type == :A) || (access[k] = false if self.type == :D)  if self.permissions.include?(v)}
+      if principle.is_a?(Group) && group_acl?
+        self.principle == principle && self.permissions.include? permission.to_sym
+      elsif principle.is_a?(User) && group_acl?
+        principle.groups.include?(self.principle) && self.permissions.include? permission.to_sym
+      elsif principle.is_a?(User)
+        self.principle == principle && self.permissions.include? permission.to_sym
       else
-        raise InvalidArgument, "unknown principle"
+        false
       end
-      access
     end
 
     def to_s
-      # Example: "A::<user>@<domain>::rx"
+      "#{type}:#{flags.join}:#{principle}@#{domain || DEFAULT_DOMAIN}:#{permissions.join}"
     end
   end
 end
