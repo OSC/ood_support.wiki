@@ -6,7 +6,7 @@ Ideas...
 class FACL
   attr_reader :acls
 
-  def initialize(acls:, order: :deny_allow)
+  def initialize(acls:)
     @acls = acls
   end
 
@@ -58,7 +58,7 @@ end
 # facls/nfs4.rb
 
 module FACLs
-  class NFS4
+  class NFS4 < FACL
     def self.getfacl(file)
       # Handle errors here (e.g., file doesn't exist, ...)
       parse `nfs4_getfacl #{file}`
@@ -72,8 +72,8 @@ module FACLs
       new acls: acls, order: :position
     end
 
-    def initialize(acls:)
-      @acls = acls
+    def allow?(principle:, permission:)
+      # Check using NFS4 rules
     end
   end
 
