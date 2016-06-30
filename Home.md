@@ -32,7 +32,7 @@ end
 class FACLEntry
   def initialize(principle:, permissions:)
     @principle = principle.to_s
-    @permissions = permissions
+    @permissions = permissions.map(&:to_sym)
   end
 
   def allow?
@@ -93,17 +93,17 @@ module FACLs
     def self.parse(acl_string)
       # Create new NFS4Entry from string
       type, flags, principle, permissions = acl_string.strip.split(":")
-      flags = flags.char.map(&:to_sym)
-      permissions = permissions.char.map(&:to_sym)
+      flags = flags.char
+      permissions = permissions.char
       principle, domain = principle.split("@")
       new(type: type, flags: flags, principle: principle, domain: domain, permissions: permissions)
     end
 
     def initialize(type:, flags:, domain: nil, **kwargs)
       super(kwargs)
-      @type = type
-      @flags = flags
-      @domain = domain
+      @type = type.to_sym
+      @flags = flags.map(&:to_sym)
+      @domain = domain.to_s
     end
 
     def allow?
