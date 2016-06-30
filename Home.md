@@ -31,7 +31,7 @@ end
 
 class FACLEntry
   def initialize(principle:, permissions:)
-    @principle = principle
+    @principle = principle.to_s
     @permissions = permissions
   end
 
