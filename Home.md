@@ -1,30 +1,27 @@
 Ideas...
 
 ```ruby
-# facl.rb
+# acl.rb
 
 require 'openstruct'
 
-class FACL
-  attr_reader :file, :acls
+class ACL
+  attr_reader :entries, :context
 
-  def initialize(file:, acls:)
-    # Run error checks on file
-    path = Pathname.new file
-    stat = path.stat
-    @file = OpenStruct.new(path: path, owner: User.new(path.uid), group: Group.new(path.gid))
-    @acls = acls
+  def initialize(entries:, context: {})
+    @entires = entries
+    @context = context
   end
 
   # @example Check if user 'bob' has 'r' access
-  #   my_facl.allow?(principle: User.new('bob'), permission: :r)
+  #   my_acl.allow?(principle: User.new('bob'), permission: :r)
   #   #=> true
   def allow?(principle:, permission:)
-    acls.each do |acl|
-      if acl.match(principle: principle, permission: permission)
-        # Check if its an allow or deny acl (may not be both)
-        return true  if acl.is_allow?
-        return false if acl.is_deny?
+    entries.each do |entry|
+      if entry.match(principle: principle, permission: permission, context: context)
+        # Check if its an allow or deny acl entry (may not be both)
+        return true  if entry.is_allow?
+        return false if entry.is_deny?
       end
     end
     return false # default deny
@@ -33,9 +30,11 @@ end
 ```
 
 ```ruby
-# facl_entry.rb
+# acl_entry.rb
 
-class FACLEntry
+class ACLEntry
+  attr_reader :principle, :permissions
+
   def initialize(principle:, permissions:)
     @principle = principle.to_s
     @permissions = permissions.map(&:to_sym)
@@ -49,7 +48,7 @@ class FACLEntry
     !allow?
   end
 
-  def match(principle:, permission:)
+  def match(principle:, permission:, context: {})
     self.principle == principle && self.permissions.include?(permission.to_sym)
   end
 
@@ -66,22 +65,23 @@ end
 ```
 
 ```ruby
-# facls/nfs4.rb
+# acls/nfs4.rb
 
-module FACLs
-  class NFS4FACL < FACL
+module ACLs
+  class NFS4 < ACL
     def self.get_facl(file)
       # Handle errors here (e.g., file doesn't exist, ...)
-      acls = parse `nfs4_getfacl "#{file}"`
-      new(file: file, acls: acls)
+      stat = Pathname.new(file).stat
+      entries = parse `nfs4_getfacl "#{file}"`
+      new(entries: entries, context: {owner: User.new(stat.uid).name, group: Group.new(stat.gid).name})
     end
 
-    def self.parse(acl_list)
-      acls = []
-      acl_list.split("\n").grep(/^[#{NFS4Entry::VALID_TYPE.join}]:/) do |entry|
-        acls << NFS4Entry.parse entry
+    def self.parse(acl)
+      entries = []
+      acl.to_s.split(/\n|,/).collect(&:strip).grep(/^[^#]/) do |entry|
+        entries << NFS4ACLEntry.parse entry
       end
-      acls
+      entries
     end
 
     def self.add_facl(file, entry)
@@ -92,26 +92,29 @@ module FACLs
       `nfs4_setfacl -x "#{entry}" "#{file}"`
     end
 
-    def self.set_facl(file, facl)
-      `nfs4_setfacl -s "#{facl}" "#{file}"`
+    def self.set_facl(file, acl)
+      `nfs4_setfacl -s "#{acl}" "#{file}"`
     end
 
-    def to_s(sep = ", ")
-      @acls.join(sep)
+    def to_s
+      entries.join(", ")
     end
   end
 
-  class NFS4FACLEntry < FACLEntry
+  class NFS4Entry < ACLEntry
     VALID_TYPE = %i[ A U D L ]
     VALID_FLAG = %i[ f d p i S F g ]
     VALID_PERMISSION = %i[ r w a x d D t T n N c C o y ]
     DEFAULT_DOMAIN = "osc.edu"
+    FORMAT = %r(^[#{VALID_TYPE.join}]:[#{VALID_FLAG.join}]*:\w+@\w*:[#{VALID_PERMISSION.join}]+)
 
     attr_reader :type, :flags, :principle, :permissions, :domain
 
-    def self.parse(acl_string)
-      # Create new NFS4Entry from string
-      type, flags, principle, permissions = acl_string.strip.split(":")
+    def self.parse(entry)
+      # Create new acl entry from string
+      entry = entry.to_s.strip
+      raise InvalidFormat if FORMAT =~ entry
+      type, flags, principle, permissions = entry.split(":")
       flags = flags.chars
       permissions = permissions.chars
       principle, domain = principle.split("@")
@@ -138,7 +141,7 @@ module FACLs
       flags.include? :g
     end
 
-    def match(principle:, permission:)
+    def match(principle:, permission:, context: {})
       # FIXME: USER@, GROUP@, EVERYONE@
       if principle.is_a?(User) && group_acl?
         principle.groups.include?(self.principle) && self.permissions.include?(permission.to_sym)
@@ -165,17 +168,17 @@ end
 ```
 
 ```ruby
-facl = OodSupport::FACLs::NFS4FACL.get_facl("/path/to/file")
+acl = OodSupport::ACLs::NFS4.get_facl("/path/to/file")
 
 # Check if user "jnicklas" has read permissions to file
 user = OodSupport::User.new "jnicklas"
-facl.allow?(principle: user, permission: :r)
+acl.allow?(principle: user, permission: :r)
 #=> false
 
 # Add "rx" permissions for user "jnicklas" to file
-entry = OodSupport::FACLs::NFS4FACLEntry.new(type: :A, flags: [], principle: "jnicklas", domain: "osc.edu", permissions: [:r, :x])
-OodSupport::FACLs::NFS4FACL.add_facl("/path/to/file", entry)
-facl = OodSupport::FACLs::NFS4FACL.get_facl("/path/to/file")
-facl.allow?(principle: user, permission: :r)
+entry = OodSupport::ACLs::NFS4Entry.new(type: :A, flags: [], principle: "jnicklas", domain: "osc.edu", permissions: [:r, :x])
+OodSupport::ACLs::NFS4.add_facl("/path/to/file", entry)
+acl = OodSupport::ACLs::NFS4.get_facl("/path/to/file")
+acl.allow?(principle: user, permission: :r)
 #=> true
 ```
