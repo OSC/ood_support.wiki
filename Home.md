@@ -69,7 +69,7 @@ module FACLs
       acl_list.split("\n").grep(/^[#{NFS4Entry::VALID_TYPE.join}]:/) do |entry|
         acls << NFS4Entry.parse entry
       end
-      new(acls: acls, order: :position)
+      new(acls: acls)
     end
   end
 
