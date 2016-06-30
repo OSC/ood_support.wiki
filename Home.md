@@ -17,8 +17,8 @@ class FACL
     acls.each do |acl|
       if acl.match(principle: principle, permission: permission)
         # Check if its an allow or deny acl (may not be both)
-        return true  if acl.allow?
-        return false if acl.deny?
+        return true  if acl.is_allow?
+        return false if acl.is_deny?
       end
     end
     return false # default deny
@@ -35,11 +35,11 @@ class FACLEntry
     @permissions = permissions.map(&:to_sym)
   end
 
-  def allow?
+  def is_allow?
     true
   end
 
-  def deny?
+  def is_deny?
     !allow?
   end
 
@@ -119,11 +119,11 @@ module FACLs
       # Check for invalid values!
     end
 
-    def allow?
+    def is_allow?
       type == :A
     end
 
-    def deny?
+    def is_deny?
       type == :D
     end
 
