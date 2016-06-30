@@ -31,7 +31,6 @@ end
 
 class FACLEntry
   def initialize(principle:, permissions:)
-    @type = type
     @principle = principle
     @permissions = permissions
   end
