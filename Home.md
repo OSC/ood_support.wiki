@@ -47,10 +47,6 @@ class FACLEntry
     self.principle == principle && self.permissions.include?(permission.to_sym)
   end
 
-  def to_s
-    "#{principle} #{permissions.join}"
-  end
-
   def ==(other)
     [self.class, principle, permissions.sort] == [other.class, other.principle, other.permissions.sort]
   end
