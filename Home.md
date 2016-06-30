@@ -104,6 +104,7 @@ module FACLs
       @type = type.to_sym
       @flags = flags.map(&:to_sym)
       @domain = domain.to_s
+      # Check for invalid values!
     end
 
     def allow?
