@@ -71,10 +71,6 @@ module FACLs
       end
       new(acls: acls, order: :position)
     end
-
-    def allow?(principle:, permission:)
-      # Check using NFS4 rules
-    end
   end
 
   class NFS4Entry < FACLEntry
