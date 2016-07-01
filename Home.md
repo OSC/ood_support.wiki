@@ -35,18 +35,17 @@ end
 class ACLEntry
   attr_reader :principle, :permissions
 
-  def initialize(principle:, permissions:, type: :allow)
+  def initialize(principle:, permissions:)
     @principle = principle.to_s
     @permissions = permissions.map(&:to_sym)
-    @type = type.to_sym
   end
 
   def is_allow?
-    type == :allow
+    true
   end
 
   def is_deny?
-    type == :deny
+    !is_allow?
   end
 
   def match(principle:, permission:, context: {})
