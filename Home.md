@@ -6,26 +6,27 @@ Ideas...
 require 'openstruct'
 
 class ACL
-  attr_reader :entries, :context
+  attr_reader :entries
 
-  def initialize(entries:, context: {})
-    @entires = entries
-    @context = context
+  def initialize(entries:)
+    @entries = entries
   end
 
-  # @example Check if user 'bob' has 'r' access
-  #   my_acl.allow?(principle: User.new('bob'), permission: :r)
-  #   #=> true
-  def allow?(principle:, permission:)
-    entries.each do |entry|
-      if entry.match(principle: principle, permission: permission)
-        # Check if its an allow or deny acl entry (may not be both)
-        return true  if entry.is_allow?
-        return false if entry.is_deny?
+  def allow?(principle:)
+    check_with_default_deny(principle: principle)
+  end
+
+  private
+    def check_with_default_deny(params)
+      entries.each do |entry|
+        if entry.match(params)
+          # Check if its an allow or deny acl entry (may not be both)
+          return true  if entry.is_allow?
+          return false if entry.is_deny?
+        end
       end
+      return false # default deny
     end
-    return false # default deny
-  end
 end
 ```
 
@@ -33,11 +34,10 @@ end
 # acl_entry.rb
 
 class ACLEntry
-  attr_reader :principle, :permissions
+  attr_reader :principle
 
-  def initialize(principle:, permissions:)
+  def initialize(principle:)
     @principle = principle.to_s
-    @permissions = permissions.map(&:to_sym)
   end
 
   def is_allow?
@@ -48,18 +48,18 @@ class ACLEntry
     !is_allow?
   end
 
-  def match(principle:, permission:, context: {})
-    self.principle == principle && self.permissions.include?(permission.to_sym)
+  def match(principle:)
+    self.principle == principle
   end
 
   def ==(other)
-    [self.class, principle, permissions.sort, type] == [other.class, other.principle, other.permissions.sort, other.type]
+    [self.class, principle] == [other.class, other.principle]
   end
 
   alias_method :eql, :==
 
   def hash
-    [self.class, principle, permissions.sort, type].hash
+    [self.class, principle].hash
   end
 end
 ```
@@ -69,19 +69,20 @@ end
 
 module ACLs
   class NFS4 < ACL
-    def self.get_facl(file:, context: {})
+    attr_reader :owner, :group
+
+    def self.get_facl(file:)
       # Handle errors here (e.g., file doesn't exist, ...)
       stat = Pathname.new(file).stat
-      context = {owner: User.new(stat.uid).name, group: Group.new(stat.gid).name}.merge context
-      parse(file: `nfs4_getfacl "#{file}"`, context: context)
+      parse(acl: `nfs4_getfacl "#{file}"`, owner: User.new(stat.uid), group: Group.new(stat.gid))
     end
 
-    def self.parse(acl:, context: {})
+    def self.parse(acl:, **kwargs)
       entries = []
       acl.to_s.strip.split(/\n|,/).collect(&:strip).grep(/^[^#]/) do |entry|
         entries << NFS4ACLEntry.parse entry
       end
-      new(entries: entries, context: context)
+      new(entries: entries, **kwargs)
     end
 
     def self.add_facl(file:, entry:)
@@ -96,6 +97,16 @@ module ACLs
       `nfs4_setfacl -s "#{acl}" "#{file}"`
     end
 
+    def initialize(owner:, group:, **kwargs)
+      super(kwargs)
+      @owner = owner.to_s
+      @group = group.to_s
+    end
+
+    def allow?(principle:, permission:)
+      check_with_default_deny(principle: principle, permission: permission, owner: owner, group: group)
+    end
+
     def to_s
       entries.join("\n")
     end
@@ -107,7 +118,7 @@ module ACLs
     VALID_PERMISSION = %i[ r w a x d D t T n N c C o y ]
     REGEX_PATTERN = %r[^(?<type>[#{VALID_TYPE.join}]):(?<flags>[#{VALID_FLAG.join}]*):(?<principle>\w+)@(?<domain>\w*):(?<permissions>[#{VALID_PERMISSION.join}]+)$]
 
-    attr_reader :type, :flags, :principle, :permissions, :domain
+    attr_reader :type, :flags, :domain, :permissions
 
     def self.parse(entry)
       # Create new acl entry from string
@@ -123,11 +134,12 @@ module ACLs
       entry ? entry : raise InvalidFormat
     end
 
-    def initialize(type:, flags:, domain: nil, **kwargs)
+    def initialize(type:, flags:, domain:, permissions:, owner:, group:, **kwargs)
       super(kwargs)
       @type = type.to_sym
       @flags = flags.map(&:to_sym)
       @domain = domain.to_s
+      @permissions = permissions.map(&:to_sym)
       # Check for invalid values!
     end
 
@@ -143,10 +155,10 @@ module ACLs
       flags.include? :g
     end
 
-    def match(principle:, permission:, context: {})
+    def match(principle:, permission:, owner:, group:)
       entry_principle = self.principle
-      entry_principle = context[:owner] if self.principle == "OWNER"
-      entry_principle = context[:group] if self.principle == "GROUP"
+      entry_principle = owner     if self.principle == "OWNER"
+      entry_principle = group     if self.principle == "GROUP"
       entry_principle = principle if self.principle == "EVERYONE"
       if principle.is_a?(User) && group_acl?
         principle.groups.include?(entry_principle) && permissions.include?(permission.to_sym)
