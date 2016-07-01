@@ -112,12 +112,13 @@ module ACLs
     def self.parse(entry)
       # Create new acl entry from string
       entry = REGEX_PATTERN.match(entry.to_s.strip) do |m|
-        type = m[:type]
-        flags = m[:flags].chars
-        principle = m[:principle]
-        domain = m[:domain]
-        permissions = m[:permissions].chars
-        new(type: type, flags: flags, principle: principle, domain: domain, permissions: permissions)
+        new(
+          type:        m[:type],
+          flags:       m[:flags].chars,
+          principle:   m[:principle],
+          domain:      m[:domain],
+          permissions: m[:permissions].chars
+        )
       end
       entry ? entry : raise InvalidFormat
     end
