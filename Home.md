@@ -13,19 +13,27 @@ class ACL
   end
 
   def allow?(principle:)
-    check_with_default_deny(principle: principle)
+    ordered_check_w_default_deny(principle: principle)
   end
 
   private
-    def check_with_default_deny(params)
+    def ordered_check_w_default_deny(**kwargs)
+      ordered_check(default: false, **kwargs)
+    end
+
+    def ordered_check_w_default_allow(**kwargs)
+      ordered_check(default: true, **kwargs)
+    end
+
+    def ordered_check(default:, **kwargs)
       entries.each do |entry|
-        if entry.match(params)
+        if entry.match(**kwargs)
           # Check if its an allow or deny acl entry (may not be both)
           return true  if entry.is_allow?
           return false if entry.is_deny?
         end
       end
-      return false # default deny
+      return default
     end
 end
 ```
@@ -104,7 +112,12 @@ module ACLs
     end
 
     def allow?(principle:, permission:)
-      check_with_default_deny(principle: principle, permission: permission, owner: owner, group: group)
+      ordered_check_w_default_deny(
+        principle: principle,
+        permission: permission,
+        owner: owner,
+        group: group
+      )
     end
 
     def to_s
