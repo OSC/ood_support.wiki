@@ -73,7 +73,7 @@ module ACLs
     def self.get_facl(file:, context: {})
       # Handle errors here (e.g., file doesn't exist, ...)
       stat = Pathname.new(file).stat
-      context = context.merge owner: User.new(stat.uid).name, group: Group.new(stat.gid).name
+      context = {owner: User.new(stat.uid).name, group: Group.new(stat.gid).name}.merge context
       parse(file: `nfs4_getfacl "#{file}"`, context: context)
     end
 
