@@ -44,6 +44,10 @@ end
 class ACLEntry
   attr_reader :principle
 
+  def self.parse(entry)
+    new(principle: entry.to_s.strip)
+  end
+
   def initialize(principle:)
     @principle = principle.to_s
   end
