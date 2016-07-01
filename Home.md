@@ -16,9 +16,9 @@ class ACL
   # @example Check if user 'bob' has 'r' access
   #   my_acl.allow?(principle: User.new('bob'), permission: :r)
   #   #=> true
-  def allow?(principle:, permission:)
+  def allow?(principle:, **kwargs)
     entries.each do |entry|
-      if entry.match(principle: principle, permission: permission)
+      if entry.match(principle: principle, kwargs)
         # Check if its an allow or deny acl entry (may not be both)
         return true  if entry.is_allow?
         return false if entry.is_deny?
@@ -33,11 +33,10 @@ end
 # acl_entry.rb
 
 class ACLEntry
-  attr_reader :principle, :permissions
+  attr_reader :principle
 
-  def initialize(principle:, permissions:)
+  def initialize(principle:)
     @principle = principle.to_s
-    @permissions = permissions.map(&:to_sym)
   end
 
   def is_allow?
@@ -48,18 +47,18 @@ class ACLEntry
     !is_allow?
   end
 
-  def match(principle:, permission:, context: {})
-    self.principle == principle && self.permissions.include?(permission.to_sym)
+  def match(principle:, context: {})
+    self.principle == principle
   end
 
   def ==(other)
-    [self.class, principle, permissions.sort, type] == [other.class, other.principle, other.permissions.sort, other.type]
+    [self.class, principle] == [other.class, other.principle]
   end
 
   alias_method :eql, :==
 
   def hash
-    [self.class, principle, permissions.sort, type].hash
+    [self.class, principle].hash
   end
 end
 ```
@@ -107,7 +106,7 @@ module ACLs
     VALID_PERMISSION = %i[ r w a x d D t T n N c C o y ]
     REGEX_PATTERN = %r[^(?<type>[#{VALID_TYPE.join}]):(?<flags>[#{VALID_FLAG.join}]*):(?<principle>\w+)@(?<domain>\w*):(?<permissions>[#{VALID_PERMISSION.join}]+)$]
 
-    attr_reader :type, :flags, :principle, :permissions, :domain
+    attr_reader :type, :flags, :domain, :permissions
 
     def self.parse(entry)
       # Create new acl entry from string
@@ -123,11 +122,12 @@ module ACLs
       entry ? entry : raise InvalidFormat
     end
 
-    def initialize(type:, flags:, domain: nil, **kwargs)
+    def initialize(type:, flags:, domain:, permissions:, **kwargs)
       super(kwargs)
       @type = type.to_sym
       @flags = flags.map(&:to_sym)
       @domain = domain.to_s
+      @permissions = permissions.map(&:to_sym)
       # Check for invalid values!
     end
 
