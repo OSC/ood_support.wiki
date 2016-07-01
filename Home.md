@@ -64,7 +64,7 @@ class ACLEntry
     [self.class, principle] == [other.class, other.principle]
   end
 
-  alias_method :eql, :==
+  alias_method :eql?, :==
 
   def hash
     [self.class, principle].hash
