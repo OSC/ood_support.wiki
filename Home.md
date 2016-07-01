@@ -35,17 +35,18 @@ end
 class ACLEntry
   attr_reader :principle, :permissions
 
-  def initialize(principle:, permissions:)
+  def initialize(principle:, permissions:, type: :allow)
     @principle = principle.to_s
     @permissions = permissions.map(&:to_sym)
+    @type = type.to_sym
   end
 
   def is_allow?
-    true
+    type == :allow
   end
 
   def is_deny?
-    !allow?
+    type == :deny
   end
 
   def match(principle:, permission:, context: {})
@@ -53,13 +54,13 @@ class ACLEntry
   end
 
   def ==(other)
-    [self.class, principle, permissions.sort] == [other.class, other.principle, other.permissions.sort]
+    [self.class, principle, permissions.sort, type] == [other.class, other.principle, other.permissions.sort, other.type]
   end
 
   alias_method :eql, :==
 
   def hash
-    [self.class, principle, permissions.sort].hash
+    [self.class, principle, permissions.sort, type].hash
   end
 end
 ```
@@ -162,7 +163,7 @@ module ACLs
     end
 
     def ==(other)
-      to_s == other
+      self.to_s == other
     end
 
     def eql?(other)
