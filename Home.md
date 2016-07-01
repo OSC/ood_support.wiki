@@ -162,6 +162,10 @@ module ACLs
     end
 
     def ==(other)
+      to_s == other
+    end
+
+    def eql?(other)
       [self.class, type, flags.sort, principle, domain, permissions.sort] == [other.class, other.type, other.flags.sort, other.principle, other.domain, other.permissions.sort]
     end
 
