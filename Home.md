@@ -78,7 +78,7 @@ module ACLs
 
     def self.parse(acl:, context: {})
       entries = []
-      acl.to_s.split(/\n|,/).collect(&:strip).grep(/^[^#]/) do |entry|
+      acl.to_s.strip.split(/\n|,/).collect(&:strip).grep(/^[^#]/) do |entry|
         entries << NFS4ACLEntry.parse entry
       end
       new(entries: entries, context: context)
