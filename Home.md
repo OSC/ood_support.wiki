@@ -69,35 +69,35 @@ end
 
 module ACLs
   class NFS4 < ACL
-    def self.get_facl(file)
+    def self.get_facl(file:, context: {})
       # Handle errors here (e.g., file doesn't exist, ...)
       stat = Pathname.new(file).stat
-      entries = parse `nfs4_getfacl "#{file}"`
-      new(entries: entries, context: {owner: User.new(stat.uid).name, group: Group.new(stat.gid).name})
+      context = context.merge owner: User.new(stat.uid).name, group: Group.new(stat.gid).name
+      parse(file: `nfs4_getfacl "#{file}"`, context: context)
     end
 
-    def self.parse(acl)
+    def self.parse(acl:, context: {})
       entries = []
       acl.to_s.split(/\n|,/).collect(&:strip).grep(/^[^#]/) do |entry|
         entries << NFS4ACLEntry.parse entry
       end
-      entries
+      new(entries: entries, context: context)
     end
 
-    def self.add_facl(file, entry)
+    def self.add_facl(file:, entry:)
       `nfs4_setfacl -a "#{entry}" "#{file}"`
     end
 
-    def self.rem_facl(file, entry)
+    def self.rem_facl(file:, entry:)
       `nfs4_setfacl -x "#{entry}" "#{file}"`
     end
 
-    def self.set_facl(file, acl)
+    def self.set_facl(file:, acl:)
       `nfs4_setfacl -s "#{acl}" "#{file}"`
     end
 
     def to_s
-      entries.join(", ")
+      entries.join("\n")
     end
   end
 
@@ -143,11 +143,14 @@ module ACLs
     end
 
     def match(principle:, permission:, context: {})
-      # FIXME: USER@, GROUP@, EVERYONE@
+      entry_principle = self.principle
+      entry_principle = context[:owner] if self.principle == "OWNER"
+      entry_principle = context[:group] if self.principle == "GROUP"
+      entry_principle = principle if self.principle == "EVERYONE"
       if principle.is_a?(User) && group_acl?
-        principle.groups.include?(self.principle) && self.permissions.include?(permission.to_sym)
+        principle.groups.include?(entry_principle) && permissions.include?(permission.to_sym)
       elsif principle.is_a?(User) || (principle.is_a?(Group) && group_acl?)
-        self.principle == principle && self.permissions.include?(permission.to_sym)
+        entry_principle == principle && permissions.include?(permission.to_sym)
       else
         false
       end
