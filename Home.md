@@ -105,13 +105,13 @@ module ACLs
     VALID_TYPE = %i[ A U D L ]
     VALID_FLAG = %i[ f d p i S F g ]
     VALID_PERMISSION = %i[ r w a x d D t T n N c C o y ]
-    REGEX = %r[^(?<type>[#{VALID_TYPE.join}]):(?<flags>[#{VALID_FLAG.join}]*):(?<principle>\w+)@(?<domain>\w*):(?<permissions>[#{VALID_PERMISSION.join}]+)$]
+    REGEX_PATTERN = %r[^(?<type>[#{VALID_TYPE.join}]):(?<flags>[#{VALID_FLAG.join}]*):(?<principle>\w+)@(?<domain>\w*):(?<permissions>[#{VALID_PERMISSION.join}]+)$]
 
     attr_reader :type, :flags, :principle, :permissions, :domain
 
     def self.parse(entry)
       # Create new acl entry from string
-      REGEX.match(entry.to_s.strip) do |m|
+      entry = REGEX_PATTERN.match(entry.to_s.strip) do |m|
         type = m[:type]
         flags = m[:flags].chars
         principle = m[:principle]
@@ -119,6 +119,7 @@ module ACLs
         permissions = m[:permissions].chars
         new(type: type, flags: flags, principle: principle, domain: domain, permissions: permissions)
       end
+      entry ? entry : raise InvalidFormat
     end
 
     def initialize(type:, flags:, domain: nil, **kwargs)
