@@ -16,9 +16,9 @@ class ACL
   # @example Check if user 'bob' has 'r' access
   #   my_acl.allow?(principle: User.new('bob'), permission: :r)
   #   #=> true
-  def allow?(principle:, permission:, context: {})
+  def allow?(principle:, permission:)
     entries.each do |entry|
-      if entry.match(principle: principle, permission: permission, context: self.context.merge(context))
+      if entry.match(principle: principle, permission: permission)
         # Check if its an allow or deny acl entry (may not be both)
         return true  if entry.is_allow?
         return false if entry.is_deny?
