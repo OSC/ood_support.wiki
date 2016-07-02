@@ -179,6 +179,7 @@ module ACLs
     end
 
     def match(principle:, permission:, owner:, group:)
+      # FIXME: EVERYONE@ -- This is a special catch-all principal which applies to any entity that is not matched by any of the above.
       entry_principle = self.principle
       entry_principle = owner     if self.principle == "OWNER"
       entry_principle = group     if self.principle == "GROUP"
